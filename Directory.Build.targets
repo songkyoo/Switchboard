@@ -1,0 +1,29 @@
+<Project>
+
+  <ItemGroup>
+    <SwitchboardTemplate Include="*.tt" />
+    <!-- 첫 빌드에서 생성할 파일도 컴파일 대상에 포함한다. -->
+    <Compile Remove="@(SwitchboardTemplate->'%(Filename).g.cs')" />
+    <Compile Include="@(SwitchboardTemplate->'%(Filename).g.cs')" />
+  </ItemGroup>
+
+  <Target Name="RecordSwitchboardArity">
+    <Error Condition="$(SwitchboardMaxArity) &lt; 2" Text="SwitchboardMaxArity must be at least 2." />
+    <WriteLinesToFile
+      File="$(BaseIntermediateOutputPath)SwitchboardMaxArity.txt"
+      Lines="$(SwitchboardMaxArity)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="TransformSwitchboardTemplates"
+          BeforeTargets="BeforeCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' and '@(SwitchboardTemplate)' != ''"
+          DependsOnTargets="RecordSwitchboardArity"
+          Inputs="@(SwitchboardTemplate);$(BaseIntermediateOutputPath)SwitchboardMaxArity.txt;$(MSBuildThisFileFullPath);$(MSBuildThisFileDirectory).config/dotnet-tools.json"
+          Outputs="@(SwitchboardTemplate->'%(Filename).g.cs')">
+    <Exec Command="dotnet tool restore" />
+    <Exec Command="dotnet t4 &quot;%(SwitchboardTemplate.Identity)&quot; -p:MaxCount=$(SwitchboardMaxArity)" />
+  </Target>
+
+</Project>
